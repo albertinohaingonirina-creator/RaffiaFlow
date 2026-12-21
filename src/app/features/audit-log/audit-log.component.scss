@@ -1,0 +1,44 @@
+.audit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+
+  h1 { font-size: 22px; font-weight: 800; }
+  .sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+}
+
+.audit-btns {
+  display: flex;
+  gap: 10px;
+}
+
+.filter-card {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+}
+
+.filter-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  .form-control { flex: 1; min-width: 240px; }
+  .src-sel { max-width: 220px; }
+}
+
+.clickable { cursor: pointer; }
+.empty { text-align: center; padding: 26px; color: var(--text-muted); }
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  margin-top: 10px;
+  border-top: 1px solid var(--border-color);
+  font-size: 13px;
+  color: var(--text-secondary);
+}

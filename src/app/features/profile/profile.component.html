@@ -1,0 +1,50 @@
+@if (auth.currentUser(); as u) {
+  <div class="profile-grid">
+    <div class="card profile-card">
+      <div class="profile-top">
+        <div class="big-avatar">{{ u.name.slice(0, 2).toUpperCase() }}</div>
+        <div>
+          <h2>{{ u.name }}</h2>
+          <p>{{ u.email }}</p>
+          <div class="role-row">
+            <app-status-badge variant="info" [label]="u.role"></app-status-badge>
+            @if (u.clientScope) {
+              <app-status-badge variant="neutral" [label]="'Client: ' + u.clientScope"></app-status-badge>
+            }
+          </div>
+        </div>
+        <button type="button" class="btn btn-danger ml-auto" (click)="logout()">Se déconnecter</button>
+      </div>
+
+      <div class="perms-section">
+        <h3>Permissions Actives</h3>
+        <div class="perms-list">
+          @for (p of u.permissions; track p) {
+            <span class="perm-pill">{{ p }}</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="card pw-card">
+      <h3>Changer mon mot de passe</h3>
+      <form [formGroup]="pwForm" (ngSubmit)="updatePassword()" class="pw-form">
+        <div class="f-item">
+          <label>Mot de passe actuel</label>
+          <input type="password" class="form-control" formControlName="currentPassword" />
+        </div>
+        <div class="f-item">
+          <label>Nouveau mot de passe (min. 6 caractères)</label>
+          <input type="password" class="form-control" formControlName="newPassword" />
+        </div>
+        <div class="f-item">
+          <label>Confirmer le nouveau mot de passe</label>
+          <input type="password" class="form-control" formControlName="confirmPassword" />
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="pwForm.invalid || savingPw()">
+          {{ savingPw() ? 'Mise à jour...' : 'Mettre à jour le mot de passe' }}
+        </button>
+      </form>
+    </div>
+  </div>
+}

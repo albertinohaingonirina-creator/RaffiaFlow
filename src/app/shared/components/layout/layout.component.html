@@ -1,0 +1,172 @@
+@if (loading.isLoading()) {
+  <div class="top-progress-bar">
+    <div class="top-progress-fill"></div>
+  </div>
+}
+
+<div class="shell" [class.sidebar-collapsed]="collapsed()">
+  <aside class="sidebar">
+    <button class="collapse-fab" type="button" (click)="toggleSidebar()" title="Réduire / Agrandir">
+      <span class="material-icons-round icon-sm">
+        {{ collapsed() ? 'chevron_right' : 'chevron_left' }}
+      </span>
+    </button>
+
+    <div class="brand-header" [class.compact]="collapsed()">
+      <img src="logo-rf-white.png" alt="RaffiaFlow" class="brand-img" />
+      @if (!collapsed()) {
+        <div class="brand-text">
+          <span class="brand-title">RaffiaFlow</span>
+          <span class="brand-sub">Raffia Connection</span>
+        </div>
+      }
+    </div>
+
+    <nav class="nav-list">
+      @if (auth.hasPermission('dashboard:view')) {
+        <a routerLink="/dashboard" routerLinkActive="active" class="nav-item">
+          <span class="material-icons-round">home</span>
+          @if (!collapsed()) { <span>Dashboard</span> }
+        </a>
+      }
+
+      <div class="nav-group" [class.open]="fichesSubmenuOpen() && !collapsed()">
+        <button type="button" class="nav-item nav-toggle" (click)="toggleFichesMenu()">
+          <span class="material-icons-round">receipt_long</span>
+          @if (!collapsed()) {
+            <span>Fiches de Prix</span>
+            <span class="material-icons-round icon-sm chevron">
+              {{ fichesSubmenuOpen() ? 'expand_more' : 'chevron_right' }}
+            </span>
+          }
+        </button>
+
+        @if (fichesSubmenuOpen() && !collapsed()) {
+          <div class="submenu-box">
+            @if (auth.hasPermission('fiches:standard:view')) {
+              <a routerLink="/fiches/standard" routerLinkActive="sub-active" class="sub-item">
+                <span class="material-icons-round icon-sm">arrow_downward</span>
+                <span>Fiche Standard</span>
+              </a>
+            }
+            @if (auth.hasPermission('fiches:client:view')) {
+              <a routerLink="/fiches/client" routerLinkActive="sub-active" class="sub-item">
+                <span class="material-icons-round icon-sm">arrow_upward</span>
+                <span>Fiche Client</span>
+              </a>
+            }
+          </div>
+        }
+      </div>
+
+      @if (auth.hasPermission('fiches:import_tc')) {
+        <a routerLink="/import-tc" routerLinkActive="active" class="nav-item">
+          <span class="material-icons-round">upload_file</span>
+          @if (!collapsed()) { <span>Import Fiche T&amp;C</span> }
+        </a>
+      }
+
+      @if (!auth.isClient() && auth.hasPermission('history:view')) {
+        <a routerLink="/audit" routerLinkActive="active" class="nav-item">
+          <span class="material-icons-round">fact_check</span>
+          @if (!collapsed()) { <span>Journal d'Audit</span> }
+        </a>
+      }
+
+      @if (auth.hasPermission('admin:users')) {
+        <a routerLink="/admin" routerLinkActive="active" class="nav-item">
+          <span class="material-icons-round">settings</span>
+          @if (!collapsed()) { <span>Administration</span> }
+        </a>
+      }
+
+      <a routerLink="/profile" routerLinkActive="active" class="nav-item">
+        <span class="material-icons-round">person</span>
+        @if (!collapsed()) { <span>Mon Profil</span> }
+      </a>
+    </nav>
+
+    @if (!collapsed()) {
+      <div class="sidebar-pro-card">
+        <div class="pro-title">Raffia Connection</div>
+        <p class="pro-desc">
+          Calcul auto Composition Masters &amp; alerte écart Opérations (&plusmn;10h).
+        </p>
+        @if (auth.hasPermission('fiches:import_tc')) {
+          <a routerLink="/import-tc" class="pro-btn">Synchroniser T&amp;C</a>
+        } @else {
+          <button type="button" class="pro-btn" (click)="requestLogout()">Déconnexion</button>
+        }
+      </div>
+    }
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon menu-btn" type="button" (click)="toggleSidebar()">
+          <span class="material-icons-round icon-sm">menu</span>
+        </button>
+
+        <div class="search-box">
+          <span class="material-icons-round icon-sm search-ico">search</span>
+          <input
+            type="text"
+            placeholder="Rechercher Code Sylob, Article, Code Client..."
+            [ngModel]="auth.globalSearch()"
+            (ngModelChange)="auth.globalSearch.set($event)"
+          />
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="breadcrumb-pill">
+          <span>RaffiaFlow</span>
+          <span class="sep">&gt;</span>
+          <strong>{{ currentTitle() }}</strong>
+        </div>
+
+        <button class="theme-switch-pill" type="button" (click)="theme.toggle()" title="Mode Clair / Sombre">
+          <span class="material-icons-round icon-sm">
+            {{ theme.isDark() ? 'dark_mode' : 'light_mode' }}
+          </span>
+          <span class="theme-knob" [class.dark]="theme.isDark()"></span>
+        </button>
+
+        @if (!auth.isClient()) {
+          <div class="notif-wrap">
+            <button class="btn-icon notif-btn" type="button" (click)="notifOpen.set(!notifOpen())">
+              <span class="material-icons-round icon-sm">notifications</span>
+              @if (notifSvc.unreadCount() > 0) {
+                <span class="notif-badge">{{ notifSvc.unreadCount() }}</span>
+              }
+            </button>
+
+            @if (notifOpen()) {
+              <div class="notif-dropdown">
+                <div class="notif-head">Alertes &amp; Notifications</div>
+                @for (n of notifSvc.notifications(); track n.id) {
+                  <div class="notif-row" [class.unread]="!n.read" (click)="openNotification(n.id, n.ficheId)">
+                    <div class="notif-title">{{ n.title }}</div>
+                    <div class="notif-msg">{{ n.message }}</div>
+                  </div>
+                } @empty {
+                  <div class="notif-empty">Aucune notification récente.</div>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <a routerLink="/profile" class="profile-chip">
+          <span class="profile-name">{{ auth.currentUser()?.name }}</span>
+          <span class="avatar-circle">{{ initials() }}</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

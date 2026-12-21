@@ -1,0 +1,341 @@
+@if (fiche(); as f) {
+  <div class="detail-head">
+    <div>
+      <a [routerLink]="isClient() ? '/fiches/client' : '/fiches/standard'" class="back-link">
+        <span class="material-icons-round icon-sm">arrow_back</span>
+        Retour à la liste
+      </a>
+      <h1>{{ f.article }}</h1>
+      <div class="meta-pills">
+        <app-status-badge variant="info" [label]="f.client"></app-status-badge>
+        <app-status-badge variant="neutral" [label]="f.saison"></app-status-badge>
+        <app-status-badge [variant]="f.indice === 'Masters' ? 'success' : 'neutral'" [label]="'Indice: ' + f.indice"></app-status-badge>
+        @if (f.archived) {
+          <app-status-badge variant="warning" label="Archivée"></app-status-badge>
+        }
+        @if (!isClient() && f.isEcartAlerte) {
+          <app-status-badge variant="danger" [label]="'Écart Op.: ' + f.ecartHeures + 'h'" [pulse]="true"></app-status-badge>
+        }
+      </div>
+    </div>
+
+    <div class="detail-actions">
+      @if (canEdit()) {
+        <button type="button" class="btn btn-secondary" (click)="cloneModalOpen.set(true)">
+          <span class="material-icons-round icon-sm">content_copy</span>
+          Cloner Indice
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="toggleArchive()">
+          <span class="material-icons-round icon-sm">{{ f.archived ? 'unarchive' : 'archive' }}</span>
+          {{ f.archived ? 'Restaurer' : 'Archiver' }}
+        </button>
+      }
+      @if (!isClient() && auth.hasPermission('history:view')) {
+        <button type="button" class="btn btn-secondary" (click)="historyModalOpen.set(true)">
+          <span class="material-icons-round icon-sm">history</span>
+          Historique ({{ history().length }})
+        </button>
+      }
+      @if (auth.hasPermission('fiches:export')) {
+        <button type="button" class="btn btn-primary" (click)="exportPdf()">
+          <span class="material-icons-round icon-sm">picture_as_pdf</span>
+          Télécharger Fiche PDF
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="card">
+      <h3>Informations Générales</h3>
+      <div class="info-list">
+        @if (!isClient()) {
+          <div class="info-row"><span>Code Sylob</span><strong>{{ f.codeSylob || '—' }}</strong></div>
+        }
+        @if (!isClient() || f.clientViewType === 'LOEWE') {
+          <div class="info-row"><span>Code article client</span><strong>{{ f.codeArticleClient || '—' }}</strong></div>
+        }
+        <div class="info-row"><span>Catégorie</span><strong>{{ f.categorie }} / {{ f.sousCategorie }}</strong></div>
+        <div class="info-row"><span>Difficulté (1er chiffre T&amp;C)</span><strong>{{ f.difficulte }} / 5</strong></div>
+        @if (liveEcartPrix() !== null) {
+          <div class="info-row">
+            <span>Écart Prix (Réel - Estimatif)</span>
+            <strong>{{ liveEcartPrix() }} {{ devise() }}</strong>
+          </div>
+        }
+        <div class="info-row"><span>Dernière mise à jour</span><strong>{{ f.updatedAt | date:'dd/MM/yyyy HH:mm' }}</strong></div>
+      </div>
+
+      @if (!isClient() || f.clientViewType === 'LOEWE') {
+        <div class="op-summary">
+          <div class="op-box">
+            <span>Opérations Estimatif</span>
+            <strong>{{ f.operationsEstimatif?.totalHeures ?? 0 }} h</strong>
+          </div>
+          <div class="op-box">
+            <span>Opérations Réel</span>
+            <strong>{{ f.operationsReel?.totalHeures ?? 0 }} h</strong>
+          </div>
+        </div>
+      }
+
+      @if (!isClient() && poidsSacKg() > 0 && !liveCompositionValid100()) {
+        <div class="conso-alert">
+          <span class="material-icons-round icon-sm">warning</span>
+          Attention : Consommation totale ({{ liveTotalConsoKg() }} kg) &ne; Poids du sac ({{ poidsSacKg() }} kg) — la règle 100 % n'est pas respectée.
+        </div>
+      }
+
+      @if (f.compositionVisibleAuto) {
+        <div class="masters-box">
+          <h4>Composition Automatique (Niveau Masters)</h4>
+          @for (c of f.composition; track c.matiere) {
+            <div class="comp-row">
+              <span>{{ c.matiere }}</span>
+              <strong>{{ c.pourcentage }} %</strong>
+            </div>
+          } @empty {
+            <p class="muted">Renseignez les matières et le poids pour calculer le %.</p>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <h3>Photos du Modèle</h3>
+        @if (canEdit()) {
+          <label class="btn btn-secondary btn-upload">
+            <span class="material-icons-round icon-sm">add_a_photo</span>
+            <span>Ajouter Photo</span>
+            <input type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
+          </label>
+        }
+      </div>
+      <div class="photo-grid">
+        @for (p of f.photos; track p.id) {
+          <div class="photo-tile">
+            <img [src]="p.url" [appDrivePhoto]="p" [alt]="p.name" />
+            @if (canEdit()) {
+              <button type="button" class="del-photo" (click)="removePhoto(p.id)">
+                <span class="material-icons-round icon-sm">delete</span>
+              </button>
+            }
+          </div>
+        } @empty {
+          <div class="empty-photo">Aucune photo chargée (Fiche marquée incomplète).</div>
+        }
+      </div>
+    </div>
+
+    <div class="card full-span">
+      <h3>Tarification &amp; Données Techniques</h3>
+
+      @if (canEdit()) {
+        <div class="price-gen-banner">
+          <div class="pg-info">
+            <span class="material-icons-round pg-ico">calculate</span>
+            <div>
+              <div class="pg-title">Simulateur de Prix Suggéré (selon Opérations, Conso &amp; Difficulté)</div>
+              <div class="pg-sub">
+                Base : {{ suggestedPrices().tauxHoraire }}€/h &bull; Coeff. diff. x{{ suggestedPrices().coeff }} &bull; Marge +{{ suggestedPrices().marge }}%
+              </div>
+            </div>
+          </div>
+          <div class="pg-actions">
+            <button type="button" class="btn btn-secondary" (click)="applySuggestedPrice('est')">
+              Est. suggéré : <strong>{{ suggestedPrices().estimatif }} {{ devise() }}</strong>
+            </button>
+            <button type="button" class="btn btn-secondary" (click)="applySuggestedPrice('reel')">
+              Réel suggéré : <strong>{{ suggestedPrices().reel }} {{ devise() }}</strong>
+            </button>
+            <button type="button" class="btn btn-primary" (click)="applySuggestedPrice('both')">
+              Appliquer les 2
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="edit-grid">
+        <div class="field">
+          <label>Prix Estimatif ({{ devise() }})</label>
+          <input type="number" step="0.01" class="form-control" [disabled]="!canEdit()" [ngModel]="prixEstimatif()" (ngModelChange)="prixEstimatif.set($event)" />
+        </div>
+        <div class="field">
+          <label>Prix Réel ({{ devise() }})</label>
+          <input type="number" step="0.01" class="form-control" [disabled]="!canEdit()" [ngModel]="prixReel()" (ngModelChange)="prixReel.set($event)" />
+        </div>
+        <div class="field">
+          <label>Devise</label>
+          <select class="form-select" [disabled]="!canEdit()" [ngModel]="devise()" (ngModelChange)="devise.set($event)">
+            <option value="EUR">EUR (€)</option>
+            <option value="USD">USD ($)</option>
+            <option value="MGA">MGA (Ar)</option>
+          </select>
+        </div>
+        @if (!isClient()) {
+          <div class="field">
+            <label>Poids du sac (kg)</label>
+            <input type="number" step="0.01" class="form-control" [disabled]="!canEdit()" [ngModel]="poidsSacKg()" (ngModelChange)="poidsSacKg.set($event)" />
+          </div>
+          <div class="field">
+            <label>Difficulté brute (ex: 3/5)</label>
+            <input type="text" class="form-control" [disabled]="!canEdit()" [ngModel]="difficulteRaw()" (ngModelChange)="difficulteRaw.set($event)" />
+          </div>
+        }
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-head">
+          <h4>Consommation Matières (Conso — Total : {{ liveTotalConsoKg() }} kg)</h4>
+          @if (canEdit()) {
+            <button type="button" class="btn btn-secondary" (click)="addConso()">+ Matière</button>
+          }
+        </div>
+        @for (c of consoItems(); track $index) {
+          <div class="inline-row">
+            <input type="text" class="form-control" placeholder="Matière" [disabled]="!canEdit()" [(ngModel)]="c.matiere" />
+            <input type="number" step="0.01" class="form-control" placeholder="Kg" [disabled]="!canEdit()" [(ngModel)]="c.quantiteKg" />
+            @if (!isClient()) {
+              <label class="chk-client">
+                <input type="checkbox" [disabled]="!canEdit()" [(ngModel)]="c.isClientMaterial" />
+                Matière client
+              </label>
+            }
+            @if (canEdit()) {
+              <button type="button" class="btn-icon" (click)="removeConso($index)">
+                <span class="material-icons-round icon-sm">close</span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (!isClient()) {
+        <div class="ops-two-cols">
+          <div class="sub-section">
+            <div class="sub-head">
+              <h4>Détails Opérations Estimatif</h4>
+              @if (canEdit()) {
+                <button type="button" class="btn btn-secondary" (click)="addOperation('est')">+ Opération</button>
+              }
+            </div>
+            @for (op of opEstDetails(); track $index) {
+              <div class="inline-row">
+                <input type="text" class="form-control" placeholder="Opération" [disabled]="!canEdit()" [(ngModel)]="op.op" />
+                <input type="number" step="0.1" class="form-control" placeholder="Heures" [disabled]="!canEdit()" [(ngModel)]="op.heures" />
+              </div>
+            }
+          </div>
+
+          <div class="sub-section">
+            <div class="sub-head">
+              <h4>Détails Opérations Réel</h4>
+              @if (canEdit()) {
+                <button type="button" class="btn btn-secondary" (click)="addOperation('reel')">+ Opération</button>
+              }
+            </div>
+            @for (op of opReelDetails(); track $index) {
+              <div class="inline-row">
+                <input type="text" class="form-control" placeholder="Opération" [disabled]="!canEdit()" [(ngModel)]="op.op" />
+                <input type="number" step="0.1" class="form-control" placeholder="Heures" [disabled]="!canEdit()" [(ngModel)]="op.heures" />
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      @if (canEdit()) {
+        <div class="save-bar">
+          <input
+            type="text"
+            class="form-control motif-input"
+            placeholder="Motif de modification (OBLIGATOIRE pour enregistrer)..."
+            [ngModel]="motif()"
+            (ngModelChange)="motif.set($event)"
+          />
+          <button type="button" class="btn btn-primary" (click)="saveChanges()">
+            <span class="material-icons-round icon-sm">save</span>
+            Enregistrer les modifications
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+@if (cloneModalOpen()) {
+  <div class="modal-backdrop">
+    <div class="modal-panel clone-modal" appDraggableModal>
+      <div class="modal-header">
+        <h3>Cloner vers un nouvel Indice</h3>
+        <button type="button" class="btn-icon" (click)="cloneModalOpen.set(false)">
+          <span class="material-icons-round icon-sm">close</span>
+        </button>
+      </div>
+      <div class="modal-body clone-body">
+        <div class="field">
+          <label>Nouvel Indice cible</label>
+          <select class="form-select" [ngModel]="cloneTargetIndice()" (ngModelChange)="cloneTargetIndice.set($event)">
+            @for (ind of store.referentials()?.indices || []; track ind) {
+              <option [value]="ind">{{ ind }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label>Motif du clonage</label>
+          <input type="text" class="form-control" [ngModel]="cloneMotif()" (ngModelChange)="cloneMotif.set($event)" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="cloneModalOpen.set(false)">Annuler</button>
+        <button type="button" class="btn btn-primary" (click)="executeClone()">Cloner la fiche</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (historyModalOpen() && !isClient()) {
+  <div class="modal-backdrop">
+    <div class="modal-panel hist-modal" appDraggableModal>
+      <div class="modal-header">
+        <h3>Historique Immuable (Lecture Seule)</h3>
+        <button type="button" class="btn-icon" (click)="historyModalOpen.set(false)">
+          <span class="material-icons-round icon-sm">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="responsive-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Auteur</th>
+                <th>Champ</th>
+                <th>Ancienne</th>
+                <th>Nouvelle</th>
+                <th>Motif</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of history(); track h.id) {
+                <tr>
+                  <td data-label="Date">{{ h.createdAt | date:'dd/MM/yy HH:mm' }}</td>
+                  <td data-label="Auteur">{{ h.auteur }}</td>
+                  <td data-label="Champ"><strong>{{ h.champ }}</strong></td>
+                  <td data-label="Ancienne">{{ h.ancienneValeur }}</td>
+                  <td data-label="Nouvelle">{{ h.nouvelleValeur }}</td>
+                  <td data-label="Motif">{{ h.motif }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="empty-hist">Aucune entrée dans l'historique.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+}

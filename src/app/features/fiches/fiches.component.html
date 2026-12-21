@@ -1,0 +1,295 @@
+<div class="fiches-head">
+  <div>
+    <h1>
+      @if (mode() === 'client') {
+        Fiches Client {{ isLoeweMode() ? '— LOEWE' : '' }}
+      } @else {
+        Fiches Standard (Merchandisers &amp; BE)
+      }
+    </h1>
+    <p class="sub">Filtrage multi-critères par client, saison, catégorie et codes</p>
+  </div>
+
+  <div class="head-btns">
+    @if (mode() === 'client' && !auth.isClient()) {
+      <select class="form-select preview-sel" [ngModel]="previewClientType()" (ngModelChange)="previewClientType.set($event); page.set(1)">
+        <option value="">Prévisualiser : Tous Clients</option>
+        <option value="LOEWE">Vue LOEWE uniquement</option>
+        <option value="OTHER">Vue Autres Clients</option>
+      </select>
+    }
+    @if (auth.hasPermission('fiches:export')) {
+      <button type="button" class="btn btn-secondary" (click)="exportListExcel()">
+        <span class="material-icons-round icon-sm">table_view</span>
+        Export Excel
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="exportListPdf()">
+        <span class="material-icons-round icon-sm">download</span>
+        Export PDF
+      </button>
+    }
+    @if (mode() === 'standard' && auth.hasPermission('fiches:standard:edit')) {
+      <button type="button" class="btn btn-primary" (click)="createModalOpen.set(true)">
+        <span class="material-icons-round icon-sm">add</span>
+        Nouvelle Fiche
+      </button>
+    }
+  </div>
+</div>
+
+<div class="card filter-card">
+  <div class="filters-row">
+    @if (mode() === 'standard') {
+      <select class="form-select" [ngModel]="filters().client" (ngModelChange)="updateFilter('client', $event)">
+        <option value="">Tous les clients</option>
+        @for (c of clients(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    }
+
+    <select class="form-select" [ngModel]="filters().saison" (ngModelChange)="updateFilter('saison', $event)">
+      <option value="">Saison / Collection</option>
+      @for (s of referentials()?.saisons || []; track s) {
+        <option [value]="s">{{ s }}</option>
+      }
+    </select>
+
+    @if (mode() === 'standard') {
+      <select class="form-select" [ngModel]="filters().categorie" (ngModelChange)="updateFilter('categorie', $event)">
+        <option value="">Catégorie</option>
+        @for (c of categoriesList(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+
+      <select
+        class="form-select"
+        [disabled]="subCategories().length === 0"
+        [ngModel]="filters().sousCategorie"
+        (ngModelChange)="updateFilter('sousCategorie', $event)"
+      >
+        <option value="">Sous-catégorie</option>
+        @for (sc of subCategories(); track sc) {
+          <option [value]="sc">{{ sc }}</option>
+        }
+      </select>
+
+      <input
+        type="text"
+        class="form-control"
+        placeholder="Code Sylob"
+        [ngModel]="filters().codeSylob"
+        (ngModelChange)="updateFilter('codeSylob', $event)"
+      />
+    } @else {
+      <select class="form-select" [ngModel]="filters().indice" (ngModelChange)="updateFilter('indice', $event)">
+        <option value="">Indice</option>
+        @for (ind of referentials()?.indices || []; track ind) {
+          <option [value]="ind">{{ ind }}</option>
+        }
+      </select>
+
+      @if (isLoeweMode()) {
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Code article client"
+          [ngModel]="filters().codeArticleClient"
+          (ngModelChange)="updateFilter('codeArticleClient', $event)"
+        />
+      }
+    }
+
+    <input
+      type="text"
+      class="form-control"
+      placeholder="Nom de l'article"
+      [ngModel]="filters().article"
+      (ngModelChange)="updateFilter('article', $event)"
+    />
+
+    @if (mode() === 'standard') {
+      <label class="arch-toggle">
+        <input type="checkbox" [ngModel]="filters().includeArchived" (ngModelChange)="updateFilter('includeArchived', $event)" />
+        <span>Afficher archivées</span>
+      </label>
+    }
+  </div>
+</div>
+
+<div class="card">
+  <div class="responsive-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Article</th>
+          @if (mode() === 'standard') {
+            <th>Code Sylob</th>
+          }
+          @if (mode() === 'standard' || isLoeweMode()) {
+            <th>Code Client</th>
+          }
+          <th>Indice</th>
+          <th>Catégorie</th>
+          <th>Difficulté</th>
+          <th>Prix Estimatif</th>
+          <th>Prix Réel</th>
+          <th>Composition Masters</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of pagedFiches(); track f.id) {
+          <tr class="clickable" [class.row-archived]="f.archived" (click)="openDetail(f.id)">
+            <td data-label="Article">
+              <div class="art-flex">
+                <img
+                  [src]="f.photos.length > 0 ? f.photos[0].url : 'https://placehold.co/56x56/EEF0FF/2B32D2?text=RF'"
+                  [appDrivePhoto]="f.photos.length > 0 ? f.photos[0] : null"
+                  alt=""
+                  class="thumb"
+                />
+                <div>
+                  <div class="fw-600">
+                    {{ f.article }}
+                    @if (f.archived) {
+                      <app-status-badge variant="neutral" label="Archivée"></app-status-badge>
+                    }
+                  </div>
+                  <div class="muted-sm">{{ f.client }} &bull; {{ f.saison }}</div>
+                </div>
+              </div>
+            </td>
+            @if (mode() === 'standard') {
+              <td data-label="Code Sylob">{{ f.codeSylob || '—' }}</td>
+            }
+            @if (mode() === 'standard' || isLoeweMode()) {
+              <td data-label="Code Client">{{ f.codeArticleClient || '—' }}</td>
+            }
+            <td data-label="Indice">
+              <app-status-badge [variant]="f.indice === 'Masters' ? 'info' : 'neutral'" [label]="f.indice"></app-status-badge>
+            </td>
+            <td data-label="Catégorie">{{ f.categorie }}</td>
+            <td data-label="Difficulté">{{ f.difficulte }}/5</td>
+            <td data-label="Prix Estimatif">{{ f.prixEstimatif !== null ? f.prixEstimatif + ' ' + (f.devise || 'EUR') : '—' }}</td>
+            <td data-label="Prix Réel">{{ f.prixReel !== null ? f.prixReel + ' ' + (f.devise || 'EUR') : '—' }}</td>
+            <td data-label="Composition">
+              @if (f.compositionVisibleAuto && f.composition.length > 0) {
+                <span class="comp-ok">Affichée ({{ f.composition.length }})</span>
+              } @else {
+                <span class="muted-sm">Hors Masters</span>
+              }
+            </td>
+            <td data-label="Date">{{ f.updatedAt | date:'dd/MM/yyyy' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="10" class="empty">Aucune fiche correspondante.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <div class="pagination-bar">
+      <button type="button" class="btn btn-secondary" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Précédent</button>
+      <span>Page {{ page() }} / {{ totalPages() }} ({{ displayedFiches().length }} fiches)</span>
+      <button type="button" class="btn btn-secondary" [disabled]="page() >= totalPages()" (click)="page.set(page() + 1)">Suivant</button>
+    </div>
+  }
+</div>
+
+@if (createModalOpen()) {
+  <div class="modal-backdrop">
+    <div class="modal-panel" appDraggableModal>
+      <div class="modal-header">
+        <h3>Créer une Fiche de Prix</h3>
+        <button type="button" class="btn-icon" (click)="createModalOpen.set(false)">
+          <span class="material-icons-round icon-sm">close</span>
+        </button>
+      </div>
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()">
+        <div class="modal-body form-grid">
+          <div class="f-item">
+            <label>Article *</label>
+            <input type="text" class="form-control" formControlName="article" />
+          </div>
+          <div class="f-item">
+            <label>Client *</label>
+            <input type="text" class="form-control" formControlName="client" />
+          </div>
+          <div class="f-item">
+            <label>Saison *</label>
+            <select class="form-select" formControlName="saison">
+              @for (s of referentials()?.saisons || []; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select>
+          </div>
+          <div class="f-item">
+            <label>Indice *</label>
+            <select class="form-select" formControlName="indice">
+              @for (i of referentials()?.indices || []; track i) {
+                <option [value]="i">{{ i }}</option>
+              }
+            </select>
+          </div>
+          <div class="f-item">
+            <label>Catégorie *</label>
+            <select class="form-select" formControlName="categorie">
+              @for (c of categoriesList(); track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          </div>
+          <div class="f-item">
+            <label>Sous-catégorie</label>
+            <select class="form-select" formControlName="sousCategorie">
+              @for (sc of modalSubCategories(); track sc) {
+                <option [value]="sc">{{ sc }}</option>
+              }
+            </select>
+          </div>
+          <div class="f-item">
+            <label>Code Sylob *</label>
+            <input type="text" class="form-control" formControlName="codeSylob" />
+          </div>
+          <div class="f-item">
+            <label>Code article client</label>
+            <input type="text" class="form-control" formControlName="codeArticleClient" />
+          </div>
+          <div class="f-item">
+            <label>Difficulté (ex: 3/5)</label>
+            <input type="text" class="form-control" formControlName="difficulteRaw" />
+          </div>
+          <div class="f-item">
+            <label>Poids sac (kg)</label>
+            <input type="number" step="0.01" class="form-control" formControlName="poidsSacKg" />
+          </div>
+          <div class="f-item">
+            <label>Devise</label>
+            <select class="form-select" formControlName="devise">
+              <option value="EUR">EUR (€)</option>
+              <option value="USD">USD ($)</option>
+              <option value="MGA">MGA (Ar)</option>
+            </select>
+          </div>
+          <div class="f-item">
+            <label>Prix estimatif</label>
+            <input type="number" step="0.01" class="form-control" formControlName="prixEstimatif" />
+          </div>
+          <div class="f-item">
+            <label>Prix réel</label>
+            <input type="number" step="0.01" class="form-control" formControlName="prixReel" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="createModalOpen.set(false)">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="createForm.invalid">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

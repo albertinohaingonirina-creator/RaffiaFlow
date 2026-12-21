@@ -1,0 +1,180 @@
+<div class="admin-head">
+  <div>
+    <h1>Administration Utilisateurs, Tarification &amp; RBAC</h1>
+    <p class="sub">Gestion des accès, paramètres du simulateur de prix et matrice de droits</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openNewUser()">
+    <span class="material-icons-round icon-sm">person_add</span>
+    Nouvel Utilisateur
+  </button>
+</div>
+
+<div class="card admin-card">
+  <h3>Utilisateurs ({{ users().length }})</h3>
+  <div class="responsive-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Email</th>
+          <th>Rôle</th>
+          <th>Client Scope</th>
+          <th>Statut</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of users(); track u.id) {
+          <tr>
+            <td data-label="Nom"><strong>{{ u.name }}</strong></td>
+            <td data-label="Email">{{ u.email }}</td>
+            <td data-label="Rôle"><app-status-badge variant="info" [label]="u.role"></app-status-badge></td>
+            <td data-label="Client Scope">{{ u.clientScope || 'Tous (Interne)' }}</td>
+            <td data-label="Statut">
+              <app-status-badge [variant]="u.active ? 'success' : 'danger'" [label]="u.active ? 'Actif' : 'Inactif'"></app-status-badge>
+            </td>
+            <td data-label="Action">
+              <button type="button" class="btn btn-secondary" (click)="openEditUser(u)">Modifier</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card admin-card">
+  <div class="rbac-head">
+    <h3>Paramètres du Générateur de Prix Suggéré</h3>
+    <button type="button" class="btn btn-primary" (click)="savePricingRules()">Enregistrer Tarification</button>
+  </div>
+  <div class="pricing-grid">
+    <div class="f-item">
+      <label>Taux horaire atelier (€ / h)</label>
+      <input
+        type="number"
+        step="0.1"
+        class="form-control"
+        [ngModel]="pricingRules().tauxHoraireAtelier"
+        (ngModelChange)="updatePricingNum('tauxHoraireAtelier', $event)"
+      />
+    </div>
+    <div class="f-item">
+      <label>Coût moyen matière (€ / kg)</label>
+      <input
+        type="number"
+        step="0.5"
+        class="form-control"
+        [ngModel]="pricingRules().coutMoyenMatiereKg"
+        (ngModelChange)="updatePricingNum('coutMoyenMatiereKg', $event)"
+      />
+    </div>
+    <div class="f-item">
+      <label>Marge par défaut (%)</label>
+      <input
+        type="number"
+        step="1"
+        class="form-control"
+        [ngModel]="pricingRules().margePourcent"
+        (ngModelChange)="updatePricingNum('margePourcent', $event)"
+      />
+    </div>
+  </div>
+  <div class="coeff-row">
+    @for (lvl of diffLevels; track lvl) {
+      <div class="f-item">
+        <label>Coeff. Difficulté N{{ lvl }}</label>
+        <input
+          type="number"
+          step="0.01"
+          class="form-control"
+          [ngModel]="pricingRules().coeffDifficulte[lvl]"
+          (ngModelChange)="updateDiffCoeff(lvl, $event)"
+        />
+      </div>
+    }
+  </div>
+</div>
+
+@if (rbac()) {
+  <div class="card">
+    <div class="rbac-head">
+      <h3>Matrice des Permissions par Rôle</h3>
+      <button type="button" class="btn btn-primary" (click)="saveRbac()">Enregistrer Matrice</button>
+    </div>
+    <div class="responsive-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Permission</th>
+            @for (r of roles; track r) {
+              <th>{{ r }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of allPermissions; track p) {
+            <tr>
+              <td data-label="Permission"><code>{{ p }}</code></td>
+              @for (r of roles; track r) {
+                <td [attr.data-label]="r">
+                  <label class="switch">
+                    <input type="checkbox" [checked]="hasRolePerm(r, p)" (change)="toggleRolePerm(r, p)" />
+                    <span class="slider"></span>
+                  </label>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+@if (userModalOpen()) {
+  <div class="modal-backdrop">
+    <div class="modal-panel" appDraggableModal>
+      <div class="modal-header">
+        <h3>{{ editingUser().id ? 'Modifier Utilisateur' : 'Nouvel Utilisateur' }}</h3>
+        <button type="button" class="btn-icon" (click)="userModalOpen.set(false)">
+          <span class="material-icons-round icon-sm">close</span>
+        </button>
+      </div>
+      <div class="modal-body user-form">
+        <div class="f-item">
+          <label>Nom complet</label>
+          <input type="text" class="form-control" [(ngModel)]="editingUser().name" />
+        </div>
+        <div class="f-item">
+          <label>Email</label>
+          <input type="email" class="form-control" [(ngModel)]="editingUser().email" />
+        </div>
+        <div class="f-item">
+          <label>Rôle</label>
+          <select class="form-select" [(ngModel)]="editingUser().role">
+            @for (r of roles; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </div>
+        <div class="f-item">
+          <label>Scope Client (ex: LOEWE, CHLOE — vide si interne)</label>
+          <input type="text" class="form-control" [(ngModel)]="editingUser().clientScope" />
+        </div>
+        <div class="f-item">
+          <label>Mot de passe {{ editingUser().id ? '(laisser vide si inchangé)' : '*' }}</label>
+          <input type="password" class="form-control" [(ngModel)]="editingUser().password" />
+        </div>
+        <label class="chk-active">
+          <input type="checkbox" [(ngModel)]="editingUser().active" />
+          Compte actif
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="userModalOpen.set(false)">Annuler</button>
+        <button type="button" class="btn btn-primary" (click)="saveUser()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+}

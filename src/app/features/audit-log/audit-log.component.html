@@ -1,0 +1,82 @@
+<div class="audit-head">
+  <div>
+    <h1>Journal d'Audit Global</h1>
+    <p class="sub">Traçabilité complète et immuable de toutes les modifications manuelles et T&amp;C</p>
+  </div>
+  <div class="audit-btns">
+    <button type="button" class="btn btn-secondary" (click)="exportExcel()">
+      <span class="material-icons-round icon-sm">table_view</span>
+      Export Excel
+    </button>
+    <button type="button" class="btn btn-primary" (click)="exportPdf()">
+      <span class="material-icons-round icon-sm">picture_as_pdf</span>
+      Export PDF
+    </button>
+  </div>
+</div>
+
+<div class="card filter-card">
+  <div class="filter-row">
+    <input
+      type="text"
+      class="form-control"
+      placeholder="Filtrer par article, auteur, champ, code Sylob ou motif..."
+      [ngModel]="searchText()"
+      (ngModelChange)="searchText.set($event); page.set(1)"
+    />
+    <select class="form-select src-sel" [ngModel]="sourceFilter()" (ngModelChange)="sourceFilter.set($event); page.set(1)">
+      <option value="">Toutes sources</option>
+      <option value="MANUEL">Saisie Manuelle</option>
+      <option value="FICHE_TC">Extraction Fiche T&amp;C</option>
+    </select>
+  </div>
+</div>
+
+<div class="card">
+  <div class="responsive-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Article / Indice</th>
+          <th>Code Sylob</th>
+          <th>Auteur</th>
+          <th>Source</th>
+          <th>Champ</th>
+          <th>Ancienne</th>
+          <th>Nouvelle</th>
+          <th>Motif</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (h of pagedEntries(); track h.id) {
+          <tr class="clickable" (click)="openFiche(h.ficheId)">
+            <td data-label="Date">{{ h.createdAt | date:'dd/MM/yy HH:mm' }}</td>
+            <td data-label="Article"><strong>{{ h.article }}</strong> ({{ h.indice }})</td>
+            <td data-label="Code Sylob">{{ h.codeSylob || '—' }}</td>
+            <td data-label="Auteur">{{ h.auteur }}</td>
+            <td data-label="Source">
+              <app-status-badge [variant]="h.source === 'FICHE_TC' ? 'info' : 'neutral'" [label]="h.source"></app-status-badge>
+            </td>
+            <td data-label="Champ"><strong>{{ h.champ }}</strong></td>
+            <td data-label="Ancienne">{{ h.ancienneValeur }}</td>
+            <td data-label="Nouvelle">{{ h.nouvelleValeur }}</td>
+            <td data-label="Motif">{{ h.motif }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="9" class="empty">Aucune ligne d'audit correspondante.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <div class="pagination-bar">
+      <button type="button" class="btn btn-secondary" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Précédent</button>
+      <span>Page {{ page() }} / {{ totalPages() }} ({{ filteredEntries().length }} entrées)</span>
+      <button type="button" class="btn btn-secondary" [disabled]="page() >= totalPages()" (click)="page.set(page() + 1)">Suivant</button>
+    </div>
+  }
+</div>

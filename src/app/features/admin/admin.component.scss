@@ -1,0 +1,69 @@
+.admin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+
+  h1 { font-size: 22px; font-weight: 800; }
+  .sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+}
+
+.admin-card {
+  margin-bottom: 18px;
+
+  h3 { margin-bottom: 12px; font-size: 16px; }
+}
+
+.rbac-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h3 { font-size: 16px; margin: 0; }
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.coeff-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.user-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.f-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+}
+
+.chk-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+@media (max-width: 860px) {
+  .pricing-grid,
+  .coeff-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

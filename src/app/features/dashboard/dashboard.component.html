@@ -1,0 +1,329 @@
+<div class="dash-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="sub">Pilotage temps réel des fiches de prix, opérations T&amp;C et écarts</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-secondary" (click)="refreshData()" [disabled]="store.syncing()">
+      <span class="material-icons-round icon-sm">sync</span>
+      {{ store.syncing() ? 'Synchro...' : 'Actualiser' }}
+    </button>
+    <button type="button" class="btn btn-secondary" (click)="resetFilters()">
+      <span class="material-icons-round icon-sm">filter_alt_off</span>
+      Réinitialiser
+    </button>
+    @if (auth.hasPermission('fiches:export')) {
+      <button type="button" class="btn btn-secondary" (click)="exportExcel()">
+        <span class="material-icons-round icon-sm">table_view</span>
+        Export Excel
+      </button>
+      <button type="button" class="btn btn-primary" (click)="exportPdf()">
+        <span class="material-icons-round icon-sm">picture_as_pdf</span>
+        Export PDF
+      </button>
+    }
+  </div>
+</div>
+
+<div class="card filter-bar">
+  <div class="filter-grid">
+    <select class="form-select" [ngModel]="filters().client" (ngModelChange)="updateFilter('client', $event)">
+      <option value="">Tous les clients</option>
+      @for (c of data()?.clients || []; track c) {
+        <option [value]="c">{{ c }}</option>
+      }
+    </select>
+
+    <select class="form-select" [ngModel]="filters().saison" (ngModelChange)="updateFilter('saison', $event)">
+      <option value="">Toutes saisons</option>
+      @for (s of data()?.referentials?.saisons || []; track s) {
+        <option [value]="s">{{ s }}</option>
+      }
+    </select>
+
+    <select class="form-select" [ngModel]="filters().categorie" (ngModelChange)="updateFilter('categorie', $event)">
+      <option value="">Toutes catégories</option>
+      @for (cat of categoriesList(); track cat) {
+        <option [value]="cat">{{ cat }}</option>
+      }
+    </select>
+
+    <select
+      class="form-select"
+      [disabled]="subCategories().length === 0"
+      [ngModel]="filters().sousCategorie"
+      (ngModelChange)="updateFilter('sousCategorie', $event)"
+    >
+      <option value="">Sous-catégorie</option>
+      @for (sub of subCategories(); track sub) {
+        <option [value]="sub">{{ sub }}</option>
+      }
+    </select>
+
+    <input
+      type="text"
+      class="form-control"
+      placeholder="Filtrer Code Sylob..."
+      [ngModel]="filters().codeSylob"
+      (ngModelChange)="updateFilter('codeSylob', $event)"
+    />
+  </div>
+</div>
+
+@if (data(); as d) {
+  <div class="kpi-strip">
+    <div
+      class="card kpi-card kpi-clickable"
+      [class.kpi-active]="!filters().onlyIncomplete && !filters().onlyAlert"
+      (click)="toggleQuickFilter('all')"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Nombre de modèles</span>
+        <span class="material-icons-round kpi-ico">inventory_2</span>
+      </div>
+      <div class="kpi-value">{{ d.stats.kpis.totalModels }}</div>
+      <div class="kpi-foot">Cliquer pour tout afficher</div>
+    </div>
+
+    <div
+      class="card kpi-card kpi-clickable"
+      [class.kpi-active]="filters().onlyIncomplete"
+      (click)="toggleQuickFilter('incomplete')"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Fiches incomplètes</span>
+        <app-status-badge
+          [variant]="d.stats.kpis.incompleteCount > 0 ? 'warning' : 'success'"
+          [label]="d.stats.kpis.incompleteCount > 0 ? 'À compléter' : 'Complet'"
+          [pulse]="d.stats.kpis.incompleteCount > 0"
+        ></app-status-badge>
+      </div>
+      <div class="kpi-value">{{ d.stats.kpis.incompleteCount }}</div>
+      <div class="kpi-foot">Cliquer pour filtrer incomplètes</div>
+    </div>
+
+    <div
+      class="card kpi-card kpi-clickable"
+      [class.kpi-active]="filters().onlyAlert"
+      (click)="toggleQuickFilter('alert')"
+    >
+      <div class="kpi-top">
+        <span class="kpi-label">Alertes écart (&plusmn;10h)</span>
+        <app-status-badge
+          [variant]="d.stats.kpis.alertCount > 0 ? 'danger' : 'success'"
+          [label]="d.stats.kpis.alertCount > 0 ? 'Dépassement' : 'Conforme'"
+          [pulse]="d.stats.kpis.alertCount > 0"
+        ></app-status-badge>
+      </div>
+      <div class="kpi-value">{{ d.stats.kpis.alertCount }}</div>
+      <div class="kpi-foot">Écart moyen : {{ d.stats.kpis.avgEcartHeures }} h (clic = filtrer)</div>
+    </div>
+
+    <div class="card kpi-card">
+      <div class="kpi-top">
+        <span class="kpi-label">Difficulté (1 à 5)</span>
+        <span class="material-icons-round kpi-ico">equalizer</span>
+      </div>
+      <div class="diff-pills">
+        @for (b of d.stats.difficultyDist; track b.level) {
+          <span class="diff-chip">N{{ b.level }}: <strong>{{ b.count }}</strong></span>
+        }
+      </div>
+      <div class="kpi-foot">1er chiffre conservé (T&amp;C)</div>
+    </div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="dash-main">
+      <div class="card chart-card">
+        <div class="card-head">
+          <h3>
+            {{ chartMetric() === 'op' ? 'Moyenne Opérations Réelles (h)' : 'Moyenne Prix Réels (€)' }}
+            par Catégorie
+          </h3>
+          <div class="seg-tabs">
+            <button type="button" [class.active]="chartMetric() === 'op'" (click)="chartMetric.set('op')">
+              Opérations (h)
+            </button>
+            <button type="button" [class.active]="chartMetric() === 'prix'" (click)="chartMetric.set('prix')">
+              Prix (€)
+            </button>
+          </div>
+        </div>
+
+        <div class="svg-chart-wrap">
+          <svg viewBox="0 0 520 200" class="spline-svg">
+            <line x1="30" y1="35" x2="495" y2="35" class="grid-line" />
+            <line x1="30" y1="80" x2="495" y2="80" class="grid-line" />
+            <line x1="30" y1="125" x2="495" y2="125" class="grid-line" />
+            <line x1="30" y1="165" x2="495" y2="165" class="grid-line" />
+
+            @if (splinePath()) {
+              <path [attr.d]="splinePath()" fill="none" stroke="#2B32D2" stroke-width="3" stroke-linecap="round" />
+            }
+
+            @for (pt of chartPoints(); track pt.label) {
+              <circle [attr.cx]="pt.x" [attr.cy]="pt.y" r="5" fill="#2B32D2" stroke="#FFFFFF" stroke-width="2" />
+              <text [attr.x]="pt.x" [attr.y]="pt.y - 12" text-anchor="middle" class="chart-val">
+                {{ pt.val }}{{ chartMetric() === 'op' ? 'h' : '€' }}
+              </text>
+              <text [attr.x]="pt.x" y="188" text-anchor="middle" class="chart-lbl">{{ pt.label }}</text>
+            }
+          </svg>
+        </div>
+
+        <div class="breakdown-mini">
+          @for (row of d.stats.clientCategoryBreakdown; track row.client + row.categorie + row.sousCategorie) {
+            <span class="mini-pill">
+              <strong>{{ row.client }}</strong> &bull; {{ row.categorie }}
+              @if (row.sousCategorie) { ({{ row.sousCategorie }}) }
+              : {{ row.avgOpReelHeures }}h / {{ row.avgPrixReel }}€
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="card-head">
+          <h3>Toutes les Fiches de Prix ({{ filteredTableFiches().length }})</h3>
+          <div class="pager-controls">
+            <select class="form-select page-size-sel" [ngModel]="pageSize()" (ngModelChange)="pageSize.set(+$event); page.set(1)">
+              <option [value]="25">25 / page</option>
+              <option [value]="50">50 / page</option>
+              <option [value]="100">100 / page</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="responsive-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th (click)="toggleSort('article')">Article</th>
+                <th (click)="toggleSort('codeSylob')">Code Sylob</th>
+                <th (click)="toggleSort('codeArticleClient')">Code Client</th>
+                <th (click)="toggleSort('indice')">Indice</th>
+                <th (click)="toggleSort('categorie')">Catégorie</th>
+                <th (click)="toggleSort('difficulte')">Diff.</th>
+                <th (click)="toggleSort('prixEstimatif')">Prix Est.</th>
+                <th (click)="toggleSort('prixReel')">Prix Réel</th>
+                <th (click)="toggleSort('ecartHeures')">Écart Op.</th>
+                <th (click)="toggleSort('updatedAt')">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of pagedTableFiches(); track f.id) {
+                <tr class="clickable-row" (click)="openFiche(f.id)">
+                  <td data-label="Article">
+                    <div class="article-cell">
+                      <img
+                        [src]="f.photos.length > 0 ? f.photos[0].url : 'https://placehold.co/64x64/EEF0FF/2B32D2?text=RF'"
+                        [appDrivePhoto]="f.photos.length > 0 ? f.photos[0] : null"
+                        alt=""
+                        class="thumb"
+                      />
+                      <div>
+                        <div class="art-name">{{ f.article }}</div>
+                        <div class="art-sub">{{ f.client }} &bull; {{ f.saison }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-label="Code Sylob">{{ f.codeSylob || '—' }}</td>
+                  <td data-label="Code Client">{{ f.codeArticleClient || '—' }}</td>
+                  <td data-label="Indice">
+                    <app-status-badge
+                      [variant]="f.indice === 'Masters' ? 'info' : 'neutral'"
+                      [label]="f.indice"
+                    ></app-status-badge>
+                  </td>
+                  <td data-label="Catégorie">{{ f.categorie }}</td>
+                  <td data-label="Difficulté">{{ f.difficulte }}/5</td>
+                  <td data-label="Prix Est.">{{ f.prixEstimatif !== null ? f.prixEstimatif + ' ' + (f.devise || 'EUR') : '—' }}</td>
+                  <td data-label="Prix Réel">{{ f.prixReel !== null ? f.prixReel + ' ' + (f.devise || 'EUR') : '—' }}</td>
+                  <td data-label="Écart Op.">
+                    <div class="badges-col">
+                      <app-status-badge
+                        [variant]="f.isEcartAlerte ? 'danger' : 'success'"
+                        [label]="(f.ecartHeures ?? 0) + 'h (' + (f.ecartPct ?? 0) + '%)'"
+                        [pulse]="!!f.isEcartAlerte"
+                      ></app-status-badge>
+                      @if (f.isIncomplete) {
+                        <app-status-badge variant="warning" label="Incomplète"></app-status-badge>
+                      }
+                    </div>
+                  </td>
+                  <td data-label="Date">{{ f.updatedAt | date:'dd/MM/yy' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="10" class="empty-cell">Aucune fiche trouvée pour ces filtres.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="pagination-bar">
+            <button type="button" class="btn btn-secondary" [disabled]="page() <= 1" (click)="page.set(page() - 1)">Précédent</button>
+            <span>Page {{ page() }} / {{ totalPages() }}</span>
+            <button type="button" class="btn btn-secondary" [disabled]="page() >= totalPages()" (click)="page.set(page() + 1)">Suivant</button>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="dash-side">
+      <div class="card donut-card">
+        <h3>Catégories Modèles</h3>
+        <div class="donut-layout">
+          <svg viewBox="0 0 120 120" class="donut-svg">
+            <circle cx="60" cy="60" r="44" fill="none" stroke="var(--bg-subtle)" stroke-width="18" />
+            @for (s of donutSlices(); track s.label) {
+              <circle
+                cx="60"
+                cy="60"
+                r="44"
+                fill="none"
+                [attr.stroke]="s.color"
+                stroke-width="18"
+                [attr.stroke-dasharray]="s.dashArray"
+                [attr.stroke-dashoffset]="s.dashOffset"
+                transform="rotate(-90 60 60)"
+              />
+            }
+          </svg>
+          <div class="donut-legend">
+            @for (s of donutSlices(); track s.label) {
+              <div class="legend-item">
+                <span class="dot" [style.background]="s.color"></span>
+                <span class="leg-name">{{ s.label }} ({{ s.count }})</span>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="card activity-card">
+        <div class="activity-head">
+          <span>Modifications Récentes</span>
+          <span class="material-icons-round icon-sm">history</span>
+        </div>
+        <div class="activity-list">
+          @for (h of d.stats.recentHistory; track h.id; let idx = $index) {
+            <div class="activity-item" [class.highlight]="idx < 2" (click)="openFiche(h.ficheId)">
+              <div class="act-avatar">{{ h.auteur.slice(0, 2).toUpperCase() }}</div>
+              <div class="act-body">
+                <div class="act-title">{{ h.auteur }} &bull; {{ h.champ }}</div>
+                <div class="act-desc">{{ h.article }} ({{ h.indice }}) — {{ h.motif }}</div>
+                <div class="act-date">{{ h.createdAt | date:'dd/MM HH:mm' }}</div>
+              </div>
+            </div>
+          } @empty {
+            <div class="empty-act">Aucune modification enregistrée.</div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

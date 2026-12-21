@@ -1,0 +1,29 @@
+@if (confirmSvc.state(); as dlg) {
+  <div class="modal-backdrop">
+    <div class="modal-panel confirm-panel" appDraggableModal>
+      <div class="modal-header">
+        <h3>{{ dlg.title }}</h3>
+        <button class="btn-icon" type="button" (click)="confirmSvc.close(false)">
+          <span class="material-icons-round icon-sm">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-msg">{{ dlg.message }}</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" type="button" (click)="confirmSvc.close(false)">
+          {{ dlg.cancelLabel }}
+        </button>
+        <button
+          class="btn"
+          [class.btn-danger]="dlg.variant === 'danger'"
+          [class.btn-primary]="dlg.variant !== 'danger'"
+          type="button"
+          (click)="confirmSvc.close(true)"
+        >
+          {{ dlg.confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

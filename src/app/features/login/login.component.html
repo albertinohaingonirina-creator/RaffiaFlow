@@ -1,0 +1,131 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-left">
+      <div class="login-head">
+        <h1>Connexion</h1>
+        <p>Raffia Connection — Plateforme d'automatisation des fiches de prix</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
+        <div class="field">
+          <label>Adresse e-mail</label>
+          <input type="email" formControlName="email" placeholder="nom@raffiaconnection.com" />
+        </div>
+
+        <div class="field">
+          <label>Mot de passe</label>
+          <div class="pw-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              placeholder="••••••••"
+            />
+            <button type="button" class="pw-eye" (click)="showPassword.set(!showPassword())">
+              <span class="material-icons-round icon-sm">
+                {{ showPassword() ? 'visibility_off' : 'visibility' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="login-options">
+          <label class="remember">
+            <input type="checkbox" formControlName="rememberMe" />
+            <span>Se souvenir de moi</span>
+          </label>
+          <span class="forgot-hint">Mot de passe oublié ? Contactez Admin</span>
+        </div>
+
+        <button type="submit" class="btn-login" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Connexion...' : 'Se connecter' }}
+        </button>
+      </form>
+
+      @if (!isProd) {
+        <div class="demo-bar">
+          <span>Comptes démo (Dev) :</span>
+          <button type="button" (click)="fillDemo('admin@prixflow.io', 'Admin123!')">Admin</button>
+          <button type="button" (click)="fillDemo('merch@prixflow.io', 'Merch123!')">Merch</button>
+          <button type="button" (click)="fillDemo('loewe@client.com', 'Loewe123!')">LOEWE</button>
+          <button type="button" (click)="fillDemo('client@autre.com', 'Client123!')">Client</button>
+        </div>
+      }
+    </div>
+
+    <div class="bridge-circle">
+      <span class="material-icons-round">arrow_forward</span>
+    </div>
+
+    <div class="login-right">
+      <img src="logo-rf-blue.png" alt="RaffiaFlow" class="brand-logo-lg" />
+      <h2>RaffiaFlow</h2>
+      <p class="subtitle">by Raffia Connection &mdash; Fiches de Prix &amp; T&amp;C</p>
+      <span class="sector-pill">Maroquinerie &bull; Merchandising &bull; BE</span>
+    </div>
+  </div>
+</div><div class="login-page">
+  <div class="login-card">
+    <div class="login-left">
+      <div class="login-head">
+        <h1>Connexion</h1>
+        <p>Raffia Connection — Plateforme d'automatisation des fiches de prix</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
+        <div class="field">
+          <label>Adresse e-mail</label>
+          <input type="email" formControlName="email" placeholder="nom@raffiaconnection.com" />
+        </div>
+
+        <div class="field">
+          <label>Mot de passe</label>
+          <div class="pw-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              placeholder="••••••••"
+            />
+            <button type="button" class="pw-eye" (click)="showPassword.set(!showPassword())">
+              <span class="material-icons-round icon-sm">
+                {{ showPassword() ? 'visibility_off' : 'visibility' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="login-options">
+          <label class="remember">
+            <input type="checkbox" formControlName="rememberMe" />
+            <span>Se souvenir de moi</span>
+          </label>
+          <span class="forgot-hint">Mot de passe oublié ? Contactez Admin</span>
+        </div>
+
+        <button type="submit" class="btn-login" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Connexion...' : 'Se connecter' }}
+        </button>
+      </form>
+
+      @if (!isProd) {
+        <div class="demo-bar">
+          <span>Comptes démo (Dev) :</span>
+          <button type="button" (click)="fillDemo('admin@prixflow.io', 'Admin123!')">Admin</button>
+          <button type="button" (click)="fillDemo('merch@prixflow.io', 'Merch123!')">Merch</button>
+          <button type="button" (click)="fillDemo('loewe@client.com', 'Loewe123!')">LOEWE</button>
+          <button type="button" (click)="fillDemo('client@autre.com', 'Client123!')">Client</button>
+        </div>
+      }
+    </div>
+
+    <div class="bridge-circle">
+      <span class="material-icons-round">arrow_forward</span>
+    </div>
+
+    <div class="login-right">
+      <img src="logo-rf-blue.png" alt="RaffiaFlow" class="brand-logo-lg" />
+      <h2>RaffiaFlow</h2>
+      <p class="subtitle">by Raffia Connection &mdash; Fiches de Prix &amp; T&amp;C</p>
+      <span class="sector-pill">Maroquinerie &bull; Merchandising &bull; BE</span>
+    </div>
+  </div>
+</div>

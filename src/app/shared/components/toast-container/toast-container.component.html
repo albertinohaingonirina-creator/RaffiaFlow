@@ -1,0 +1,15 @@
+<div class="toast-stack">
+  @for (t of toastSvc.toasts(); track t.id) {
+    <div class="toast-item" [ngClass]="'toast-' + t.type" (click)="toastSvc.dismiss(t.id)">
+      <span class="material-icons-round icon-sm">
+        @switch (t.type) {
+          @case ('success') { check_circle }
+          @case ('error') { error }
+          @case ('warning') { warning }
+          @default { info }
+        }
+      </span>
+      <span class="toast-msg">{{ t.message }}</span>
+    </div>
+  }
+</div>

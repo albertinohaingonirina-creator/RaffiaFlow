@@ -1,0 +1,157 @@
+<div class="import-head">
+  <div>
+    <h1>Importation Fiche T&amp;C</h1>
+    <p class="sub">Importez par Excel (.xlsx / .csv), Image/PDF (OCR automatique) ou Google Sheet T&amp;C</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="downloadTemplate()">
+    <span class="material-icons-round icon-sm">download</span>
+    Télécharger le modèle Excel
+  </button>
+</div>
+
+<div class="import-grid">
+  <div
+    class="card drop-zone"
+    [class.drag-active]="dragging()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave()"
+    (drop)="onDrop($event)"
+  >
+    <span class="material-icons-round drop-ico">cloud_upload</span>
+    <h3>Glissez votre Fiche T&amp;C ici</h3>
+    <p>Excel (<strong>.xlsx</strong>, <strong>.csv</strong>) ou Scan OCR (<strong>.png</strong>, <strong>.jpg</strong>, <strong>.pdf</strong>)</p>
+
+    <label class="btn btn-primary">
+      <span class="material-icons-round icon-sm">folder_open</span>
+      Choisir un fichier
+      <input type="file" accept=".xlsx,.xls,.csv,.png,.jpg,.jpeg,.pdf" hidden (change)="onFileUpload($event)" />
+    </label>
+
+    @if (selectedFileName()) {
+      <div class="file-pill">
+        <span class="material-icons-round icon-sm">description</span>
+        {{ selectedFileName() }} ({{ previewItems().length }} ligne(s))
+      </div>
+    }
+  </div>
+
+  <div class="card gsheet-card">
+    <div class="gs-head">
+      <span class="material-icons-round gs-ico">table_chart</span>
+      <div>
+        <h3>Synchronisation Google Sheet T&amp;C</h3>
+        <p>Importez directement depuis un Google Sheet partagé sans télécharger de fichier</p>
+      </div>
+    </div>
+
+    <div class="gs-fields">
+      <div class="f-item">
+        <label>Lien ou ID du Google Sheet T&amp;C</label>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="https://docs.google.com/spreadsheets/d/..."
+          [ngModel]="sheetUrlOrId()"
+          (ngModelChange)="sheetUrlOrId.set($event)"
+        />
+      </div>
+      <div class="f-item">
+        <label>Nom de l'onglet (laisser vide = 1er onglet)</label>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Ex: Fiche_TC_SS27"
+          [ngModel]="sheetTabName()"
+          (ngModelChange)="sheetTabName.set($event)"
+        />
+      </div>
+      <button type="button" class="btn btn-primary" (click)="syncGoogleSheet()">
+        <span class="material-icons-round icon-sm">sync</span>
+        Synchroniser maintenant
+      </button>
+    </div>
+  </div>
+</div>
+
+@if (previewItems().length > 0) {
+  <div class="card preview-card">
+    <div class="preview-head">
+      <div>
+        <h3>Vérification &amp; Édition avant import ({{ previewItems().length }} modèle(s))</h3>
+        <p class="sub">Modifiez directement si besoin puis validez l'importation</p>
+      </div>
+      <button type="button" class="btn btn-secondary" (click)="clearPreview()">Vider la liste</button>
+    </div>
+
+    <div class="responsive-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Article</th>
+            <th>Code Sylob</th>
+            <th>Code Client</th>
+            <th>Client</th>
+            <th>Saison</th>
+            <th>Indice</th>
+            <th>Diff.</th>
+            <th>Op. Est (h)</th>
+            <th>Op. Réel (h)</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of previewItems(); track $index) {
+            <tr>
+              <td data-label="Article">
+                <input type="text" class="form-control cell-inp" [(ngModel)]="item.article" />
+              </td>
+              <td data-label="Code Sylob">
+                <input type="text" class="form-control cell-inp" [(ngModel)]="item.codeSylob" />
+              </td>
+              <td data-label="Code Client">
+                <input type="text" class="form-control cell-inp" [(ngModel)]="item.codeArticleClient" />
+              </td>
+              <td data-label="Client">
+                <input type="text" class="form-control cell-inp" [(ngModel)]="item.client" />
+              </td>
+              <td data-label="Saison">
+                <input type="text" class="form-control cell-inp" [(ngModel)]="item.saison" />
+              </td>
+              <td data-label="Indice">
+                <app-status-badge [variant]="item.indice === 'Masters' ? 'info' : 'neutral'" [label]="item.indice"></app-status-badge>
+              </td>
+              <td data-label="Diff.">
+                <input type="text" class="form-control cell-inp-sm" [(ngModel)]="item.difficulteRaw" />
+              </td>
+              <td data-label="Op. Est">
+                <input type="number" step="0.1" class="form-control cell-inp-sm" [(ngModel)]="item.operationsEstimatif.totalHeures" />
+              </td>
+              <td data-label="Op. Réel">
+                <input type="number" step="0.1" class="form-control cell-inp-sm" [(ngModel)]="item.operationsReel.totalHeures" />
+              </td>
+              <td data-label="Action">
+                <button type="button" class="btn-icon" (click)="removePreviewRow($index)" title="Retirer">
+                  <span class="material-icons-round icon-sm">delete</span>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="import-confirm-bar">
+      <input
+        type="text"
+        class="form-control"
+        [ngModel]="motif()"
+        (ngModelChange)="motif.set($event)"
+        placeholder="Motif de l'importation (ex: Import T&C Collection SS27)..."
+      />
+      <button type="button" class="btn btn-primary" (click)="runImport()">
+        <span class="material-icons-round icon-sm">check_circle</span>
+        Importer {{ previewItems().length }} fiche(s) dans RaffiaFlow
+      </button>
+    </div>
+  </div>
+}
